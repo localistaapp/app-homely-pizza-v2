@@ -176,7 +176,7 @@ app.get('/questions/', async (req, res) => {
 Return in JSON array format like [{"question":"","question":[{"option":"A","text":""}]},...].
 `;
     const response = await openai.chat.completions.create({
-      model: 'gpt-4',
+      model: 'gpt-6-luna',
       messages: [{ role: 'user', content: prompt }],
     });
 
@@ -192,7 +192,7 @@ app.get('/notify/', async (req, res) => {
   try {
     const prompt = `As an Indian pizza brand in Bangalore, what relevant event for the day can I quote to form a witty push notification message with title and description to remind people of an occasion to have pizza. Note: Please send 3 different response with topics of 1. cricket or significant event in sport, 2. new OTT release 3. TV screening or festival or significant event of the day. Keep the response in a json array format: eg [{"title":"","description":""},...]. Keep the title and description to a single line with title and description less than 14 words`;
     const response = await openai.chat.completions.create({
-      model: 'gpt-4',
+      model: 'gpt-6-luna',
       messages: [{ role: 'user', content: prompt }],
     });
 
@@ -210,7 +210,7 @@ app.get('/article/', async (req, res) => {
   try {
     const prompt = `As a health-first exotic pizza brand in Bangalore, create an article on recent healthy food trend with a stock photo from pexels.com or similar that's vegetarian-friendly. Let the content have clear structure with styling for headlines, quoted text etc. Keep the response in a json array format: eg {"title":"","html":""}. Keep the content to a minimum of 500 words`;
     const response = await openai.chat.completions.create({
-      model: 'gpt-4',
+      model: 'gpt-6-luna',
       messages: [{ role: 'user', content: prompt }],
     });
 
@@ -228,7 +228,7 @@ app.get('/article-video/', async (req, res) => {
   try {
     const prompt = `As a health-first exotic pizza brand in Bangalore, create an article on enjoying pizza with today's OTT release. Let the content have clear structure with styling for headlines, quoted text etc and share an embddable Youtube URL. Keep the response in a json array format: eg {"title":"","videoUrl":"","html":""}. Keep the content to a minimum of 500 words`;
     const response = await openai.chat.completions.create({
-      model: 'gpt-4',
+      model: 'gpt-6-luna',
       messages: [{ role: 'user', content: prompt }],
     });
 
@@ -1596,6 +1596,14 @@ app.get('/corporate', function(request, response) {
   response.sendFile(path.resolve(__dirname, 'public', 'corporate.html'));
  });
 
+app.get('/corporate2', function(request, response) {
+  response.sendFile(path.resolve(__dirname, 'public', 'corporate2.html'));
+ });
+
+app.get('/corporate3', function(request, response) {
+  response.sendFile(path.resolve(__dirname, 'public', 'corporate3.html'));
+ });
+
 app.get('/privacy-policy', function(request, response) {
  //response.send(pages.startYourOwn);
  response.sendFile(path.resolve(__dirname, 'public', 'privacy.html'));
@@ -1617,6 +1625,25 @@ app.get('/getIngredients', function(request, response) {
     }
   });
 
+});
+
+app.post('/corporateEnquiry', function(req, res) {
+  const client = new Client(dbConfig);
+  const company_name = req.body.company_name || '';
+  const num_employees = parseInt(req.body.num_employees) || 0;
+  console.log('corporateEnquiry:', req.body);
+  client.connect(err => {
+    if (err) {
+      console.error('error connecting', err.stack);
+    } else {
+      client.query(
+        "INSERT INTO \"public\".\"corporate_enquiry\"(company_name, num_employees) VALUES($1, $2)",
+        [company_name, num_employees],
+        (err) => { if (err) console.log(err); client.end(); }
+      );
+    }
+  });
+  res.json({ ok: true });
 });
 
 app.post('/franchiseEnquiry', function(req, res) {
@@ -2067,7 +2094,7 @@ client.connect(err => {
           res.send('{}');
           client.end();
         } else {
-  client.query("Select id from franchise where owner_email IN ('"+email+"') ",
+  client.query("Select id, default_store_id from franchise where owner_email IN ('"+email+"') ",
                         [], (err, response) => {
                               if (err) {
                                 console.log(err)
@@ -2080,6 +2107,7 @@ client.connect(err => {
                                     client.end();
                                  } else {
                                     let franchiseId = response.rows[0]['id'];
+                                    let defaultStoreId = response.rows[0]['default_store_id'];
                                     if (franchiseId != null && franchiseId != '' && franchiseId != '1') {
                                         franchiseWhereClause1 = 'where franchise_id = '+franchiseId;
                                         franchiseWhereClause2 = 'and franchise_id = '+franchiseId;
@@ -2127,7 +2155,7 @@ client.connect(err => {
                                                                       console.log('--storeOrders orders--', storeOrders);                                                  
               
                                                                       
-                                                                      res.send('{"eventSales":'+eventOrders+',"storeSales":'+storeOrders+'}');
+                                                                      res.send('{"eventSales":'+eventOrders+',"storeSales":'+storeOrders+',"defaultStoreId":'+defaultStoreId+'}');
                                                                       client.end();
                                                                     }
                       
@@ -2169,12 +2197,14 @@ client.connect(err => {
 
 app.get("/content-lookup/:day", async function(req, res) {
   let day = req.params.day;
+  res.send('content stored');
+  return;
   if (contentPostStore[day].title == '') {
     try {
       const prompt = contentPromptMap[contentDayMap[day]];
       console.log('--content prompt--', prompt);
       const response = await openai.chat.completions.create({
-        model: 'gpt-4',
+        model: 'gpt-6-luna',
         messages: [{ role: 'user', content: prompt }],
       });
   
@@ -2233,7 +2263,7 @@ app.get("/franchise-profile/:email", function(req, res) {
           res.send('{}');
           client.end();
         } else {
-            client.query("Select id, owner_name, city, role from franchise where owner_email IN ('"+email+"') ",
+            client.query("Select id, owner_name, city, role, default_store_id from franchise where owner_email IN ('"+email+"') ",
                         [], (err, response) => {
                               if (err) {
                                 console.log(err);
@@ -2314,7 +2344,10 @@ app.get("/store/name/:franchiseId", function(req, res) {
                               } else {
                                  //res.send(response.rows);
                                 
+                                /* if(response.rows.length > 0) {
                                   io.emit('web-orders', response.rows[0].count);
+                                 }*/
+                                  
                                  /*if (response.rows.length == 0) {
                                     client.query("Select id, locality from store where franchise_id = "+franchiseId,
                                       [], (er, r) => {
